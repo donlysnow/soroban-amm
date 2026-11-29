@@ -83,9 +83,9 @@ export const typeDefs = `#graphql
   type Query {
     poolStats(poolId: ID): [PoolStats!]!
     poolEvents(poolId: ID, limit: Int = 100): [PoolEvent!]!
-    positions(owner: String): [Position!]!
+    positions(owner: String, limit: Int = 100): [Position!]!
     "from and to are inclusive bounds in seconds since the Unix epoch."
-    priceHistory(poolId: ID!, from: Float, to: Float): [PricePoint!]!
+    priceHistory(poolId: ID!, from: Float, to: Float, limit: Int = 1000): [PricePoint!]!
     twal(poolId: ID!, windowSeconds: Int!): Float
     poolHealth(poolId: ID!): PoolHealth
     alertConfigs(poolId: ID): [AlertConfig!]!
