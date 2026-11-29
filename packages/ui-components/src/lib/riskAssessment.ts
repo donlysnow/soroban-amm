@@ -35,29 +35,53 @@ export function riskLevelForScore(score: number): RiskLevel {
 }
 
 export interface RiskParams {
-  /** Deviation from TWAP in basis points (non-negative). */
-  priceDeviationBps: number;
-  /** Range width around the current price, in percent (non-negative). */
-  rangePct: number;
-  /** Pool TVL in USD (non-negative). */
-  tvl: number;
-  /** Whether the current price sits inside the selected range. */
-  isInRange: boolean;
+  /**
+   * Deviation from TWAP in basis points (non-negative). Omitted or `undefined`
+   * means the metric was not measured and yields the `"unknown"` level.
+   */
+  priceDeviationBps?: number | undefined;
+  /**
+   * Range width around the current price, in percent (non-negative). Omitted
+   * or `undefined` yields the `"unknown"` level.
+   */
+  rangePct?: number | undefined;
+  /** Pool TVL in USD (non-negative). Omitted or `undefined` yields the `"unknown"` level. */
+  tvl?: number | undefined;
+  /**
+   * Whether the current price sits inside the selected range. Omitted or
+   * `undefined` yields the `"unknown"` level rather than being read as `false`.
+   */
+  isInRange?: boolean | undefined;
 }
 
 /** Name of the factor emitted when the inputs cannot be assessed. */
 export const INVALID_DATA_FACTOR = "Missing or invalid data";
 
+/**
+ * A metric can be scored only when it is a finite, non-negative number.
+ * `undefined` (not measured), `NaN`, `Infinity` and negative magnitudes are
+ * all rejected.
+ */
+function isValidMetric(m: number | undefined): m is number {
+  return typeof m === "number" && Number.isFinite(m) && m >= 0;
+}
+
 /** Derives a RiskAssessment from common position metrics. */
 export function assessPositionRisk(params: RiskParams): RiskAssessment {
   const factors: RiskFactor[] = [];
+  const { priceDeviationBps, rangePct, tvl, isInRange } = params;
 
-  // Missing or nonsensical inputs (NaN/Infinity, negative magnitudes) must not
-  // be scored as if the position were healthy: every comparison against a
-  // threshold is false for NaN, which previously produced a perfect score and
-  // a green indicator for absent data. Report an explicit outcome instead.
-  const metrics = [params.priceDeviationBps, params.rangePct, params.tvl];
-  if (metrics.some((m) => !Number.isFinite(m) || m < 0)) {
+  // Missing or nonsensical inputs (undefined, NaN/Infinity, negative
+  // magnitudes) must not be scored as if the position were healthy: every
+  // comparison against a threshold is false for NaN, which previously produced
+  // a perfect score and a green indicator for absent data, and an omitted
+  // metric must not be read as zero/false. Report an explicit outcome instead.
+  if (
+    !isValidMetric(priceDeviationBps) ||
+    !isValidMetric(rangePct) ||
+    !isValidMetric(tvl) ||
+    typeof isInRange !== "boolean"
+  ) {
     return {
       level: "unknown",
       score: 0,
@@ -74,7 +98,7 @@ export function assessPositionRisk(params: RiskParams): RiskAssessment {
 
   let score = 100;
 
-  if (!params.isInRange) {
+  if (!isInRange) {
     factors.push({
       name: "Out of range",
       description: "Current price is outside your selected range. The position is inactive and earning no fees.",
@@ -83,38 +107,38 @@ export function assessPositionRisk(params: RiskParams): RiskAssessment {
     score -= 40;
   }
 
-  if (params.priceDeviationBps > 200) {
-    const sev: RiskLevel = params.priceDeviationBps > 500 ? "high" : "medium";
+  if (priceDeviationBps > 200) {
+    const sev: RiskLevel = priceDeviationBps > 500 ? "high" : "medium";
     factors.push({
       name: "High price deviation",
-      description: `Price has deviated ${(params.priceDeviationBps / 100).toFixed(1)}% from TWAP, indicating unusual volatility.`,
+      description: `Price has deviated ${(priceDeviationBps / 100).toFixed(1)}% from TWAP, indicating unusual volatility.`,
       severity: sev,
-      value: params.priceDeviationBps,
+      value: priceDeviationBps,
       threshold: 500,
     });
-    score -= params.priceDeviationBps > 500 ? 25 : 10;
+    score -= priceDeviationBps > 500 ? 25 : 10;
   }
 
-  if (params.rangePct < 5) {
+  if (rangePct < 5) {
     factors.push({
       name: "Very narrow range",
-      description: `Range spans only ${params.rangePct.toFixed(1)}% around current price. High efficiency but high rebalancing risk.`,
+      description: `Range spans only ${rangePct.toFixed(1)}% around current price. High efficiency but high rebalancing risk.`,
       severity: "medium",
-      value: params.rangePct,
+      value: rangePct,
       threshold: 5,
     });
     score -= 15;
   }
 
-  if (params.tvl < 10_000) {
+  if (tvl < 10_000) {
     factors.push({
       name: "Low TVL",
       description: "Pool TVL below $10,000. Thin liquidity may cause higher slippage.",
-      severity: params.tvl < 1_000 ? "high" : "low",
-      value: params.tvl,
+      severity: tvl < 1_000 ? "high" : "low",
+      value: tvl,
       threshold: 10_000,
     });
-    score -= params.tvl < 1_000 ? 20 : 5;
+    score -= tvl < 1_000 ? 20 : 5;
   }
 
   score = Math.max(0, Math.min(100, score));
