@@ -177,14 +177,14 @@ pub fn compute_position_outcome(input: &PositionOutcomeInput<'_>) -> PositionOut
     let delta_a = (input.fee_growth_inside.0 - pos.fee_growth_inside_a_snapshot).max(0);
     let delta_b = (input.fee_growth_inside.1 - pos.fee_growth_inside_b_snapshot).max(0);
     let pending_a = if liquidity > 0 && delta_a > 0 {
-        swap_math::mul_div(liquidity as u128, delta_a as u128, FEE_GROWTH_SCALE as u128).unwrap_or(0)
-            as i128
+        swap_math::mul_div(liquidity as u128, delta_a as u128, FEE_GROWTH_SCALE as u128)
+            .unwrap_or(0) as i128
     } else {
         0
     };
     let pending_b = if liquidity > 0 && delta_b > 0 {
-        swap_math::mul_div(liquidity as u128, delta_b as u128, FEE_GROWTH_SCALE as u128).unwrap_or(0)
-            as i128
+        swap_math::mul_div(liquidity as u128, delta_b as u128, FEE_GROWTH_SCALE as u128)
+            .unwrap_or(0) as i128
     } else {
         0
     };
@@ -315,9 +315,14 @@ pub struct ComparisonResult {
 }
 
 /// Compare a V2 pool outcome against a CL pool outcome.
-pub fn compare_v2_vs_cl(v2_pool_outcome: PoolOutcome, cl_pool_outcome: PoolOutcome) -> ComparisonResult {
-    let v2_fees = (v2_pool_outcome.total_fees_earned_a + v2_pool_outcome.total_fees_earned_b) as f64;
-    let cl_fees = (cl_pool_outcome.total_fees_earned_a + cl_pool_outcome.total_fees_earned_b) as f64;
+pub fn compare_v2_vs_cl(
+    v2_pool_outcome: PoolOutcome,
+    cl_pool_outcome: PoolOutcome,
+) -> ComparisonResult {
+    let v2_fees =
+        (v2_pool_outcome.total_fees_earned_a + v2_pool_outcome.total_fees_earned_b) as f64;
+    let cl_fees =
+        (cl_pool_outcome.total_fees_earned_a + cl_pool_outcome.total_fees_earned_b) as f64;
 
     let cl_advantage_pct = if v2_fees > 0.0 {
         ((cl_fees - v2_fees) / v2_fees) * 100.0
@@ -458,8 +463,7 @@ mod tests {
     fn position_undergoing_rebalance_and_pool_comparison() {
         let mut pool = ClPoolState::new("A", "B", 30, 10).unwrap();
         let initial_price = pool.sqrt_price_x96();
-        pool.add_liquidity("lp", -100, 100, 50_000_000_000)
-            .unwrap();
+        pool.add_liquidity("lp", -100, 100, 50_000_000_000).unwrap();
         pool.add_liquidity("backstop", -2_000, 2_000, 10_000_000_000)
             .unwrap();
 
@@ -492,7 +496,8 @@ mod tests {
         assert_eq!(outcome.rebalancing_cost, 5_000);
         assert!(outcome.fees_earned_b > 0);
         assert!(outcome.impermanent_loss_bps > 0);
-        let fees_value_b = (outcome.fees_earned_a as f64 * sqrt_price_to_spot(pool.sqrt_price_x96())
+        let fees_value_b = (outcome.fees_earned_a as f64
+            * sqrt_price_to_spot(pool.sqrt_price_x96())
             + outcome.fees_earned_b as f64)
             .round() as i128;
         assert!(outcome.net_profit < fees_value_b - 5_000);
